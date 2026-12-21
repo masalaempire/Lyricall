@@ -36,6 +36,7 @@ struct LyricCue {
 final class CardDisplay {
     var cue: LyricCue?
     var width: CGFloat = 420
+    var dragging = false
 }
 
 struct Overlay: View {
@@ -48,7 +49,7 @@ struct Overlay: View {
         ZStack {
             if let cue = display.cue {
                 if prefs.style != .minimal {
-                    GlassPanel(preferences: prefs, artwork: player.artwork, moving: player.moving)
+                    GlassPanel(preferences: prefs, artwork: player.artwork, moving: display.dragging)
                 }
                 // Keep the outgoing and incoming stages in the same stack
                 // until SwiftUI has finished fading the old cue.

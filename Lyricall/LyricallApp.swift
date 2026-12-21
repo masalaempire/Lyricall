@@ -47,7 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @MainActor
-final class OverlayController: NSObject, NSWindowDelegate {
+final class OverlayController {
     let panel = LyricPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                            backing: .buffered, defer: false)
     let display = CardDisplay()
@@ -55,7 +55,6 @@ final class OverlayController: NSObject, NSWindowDelegate {
     private let defaults: UserDefaults
     private let positionKey = "cardBottomCenter"
     private var anchor: NSPoint = .zero
-    private var repositioning = false
     private var resize: Task<Void, Never>?
     private var boundary: Task<Void, Never>?
     private var target: NSRect?
@@ -64,7 +63,6 @@ final class OverlayController: NSObject, NSWindowDelegate {
     init(player: Player, defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.player = player
-        super.init()
         panel.title = "Lyricall"
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]
@@ -78,11 +76,20 @@ final class OverlayController: NSObject, NSWindowDelegate {
         let host = NSHostingView(rootView: Overlay(player: player, display: display))
         host.sizingOptions = []
         panel.contentView = host
-        panel.delegate = self
-        panel.finishedMoving = { [weak self] in
+        panel.beganMoving = { [weak self] in
             guard let self else { return }
-            player.moving = false
-            savePosition()
+            resize?.cancel()
+            target = nil
+            display.dragging = true
+        }
+        panel.finishedMoving = { [weak self] moved in
+            guard let self else { return }
+            display.dragging = false
+            if moved {
+                anchor = NSPoint(x: panel.frame.midX, y: panel.frame.minY)
+                defaults.set(NSStringFromPoint(anchor), forKey: positionKey)
+            }
+            checkPosition()
         }
         if let value = defaults.string(forKey: positionKey) {
             anchor = NSPointFromString(value)
@@ -96,7 +103,7 @@ final class OverlayController: NSObject, NSWindowDelegate {
         // Register only player inputs. The animated frame and the word renderer
         // must never trigger another lookup or reschedule the next line.
         withObservationTracking {
-            _ = (player.panelVisible, player.moving, player.preferences, player.lyrics,
+            _ = (player.panelVisible, player.positionLocked, player.preferences, player.lyrics,
                  player.clock, player.offset)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observePlayer() }
@@ -115,13 +122,8 @@ final class OverlayController: NSObject, NSWindowDelegate {
         guard cue.current != nil || cue.next != nil else { hide(); return }
         let changed = display.cue?.id != cue.id
         display.cue = cue
-        let enteredMoveMode = player.moving && panel.ignoresMouseEvents
-        panel.allowDragging(player.moving)
+        panel.allowDragging(!player.positionLocked)
         panel.hasShadow = player.preferences.style != .minimal
-        if enteredMoveMode {
-            resize?.cancel()
-            target = nil
-        }
         // Clock corrections and word updates don't change text metrics.
         if !panel.isDragging, changed || measuredPreferences != player.preferences || target == nil {
             position(cue, animated: changed && panel.isVisible)
@@ -146,7 +148,6 @@ final class OverlayController: NSObject, NSWindowDelegate {
         if panel.isVisible { panel.orderOut(nil) }
         display.cue = nil
         panel.allowDragging(false)
-        if player.moving { player.moving = false }
     }
 
     private static func defaultAnchor(on screen: NSScreen) -> NSPoint {
@@ -161,7 +162,7 @@ final class OverlayController: NSObject, NSWindowDelegate {
     }
 
     func checkPosition() {
-        if let cue = display.cue { position(cue, animated: false) }
+        if !panel.isDragging, let cue = display.cue { position(cue, animated: false) }
     }
 
     private func measure(_ cue: LyricCue, in bounds: NSRect) -> NSSize {
@@ -202,7 +203,7 @@ final class OverlayController: NSObject, NSWindowDelegate {
         target = end
         resize?.cancel()
         let start = panel.frame
-        guard animated, !player.moving, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+        guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             setFrame(end)
             return
         }
@@ -227,22 +228,7 @@ final class OverlayController: NSObject, NSWindowDelegate {
 
     private func setFrame(_ frame: NSRect) {
         guard panel.frame != frame else { return }
-        repositioning = true
         panel.setFrame(frame, display: true)
         panel.invalidateShadow()
-        repositioning = false
-    }
-
-    func windowDidMove(_ notification: Notification) {
-        guard player.moving, !repositioning else { return }
-        resize?.cancel()
-        target = nil
-        anchor = NSPoint(x: panel.frame.midX, y: panel.frame.minY)
-    }
-
-    private func savePosition() {
-        anchor = NSPoint(x: panel.frame.midX, y: panel.frame.minY)
-        defaults.set(NSStringFromPoint(anchor), forKey: positionKey)
-        checkPosition()
     }
 }

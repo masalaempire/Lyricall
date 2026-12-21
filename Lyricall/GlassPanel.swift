@@ -45,33 +45,39 @@ struct GlassPanel: View {
     }
 }
 
-/// Only receives mouse events while the user has explicitly selected Move Lyrics.
+/// Drag anywhere on the unlocked panel without taking focus from the active app.
 final class LyricPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    var finishedMoving: (() -> Void)?
-    private var dragStart: NSPoint?
+    var beganMoving: (() -> Void)?
+    var finishedMoving: ((_ moved: Bool) -> Void)?
+    private var dragStart: (grab: NSPoint, origin: NSPoint)?
     var isDragging: Bool { dragStart != nil }
 
     func allowDragging(_ enabled: Bool) {
-        if !enabled { dragStart = nil }
+        if !enabled { finishDrag() }
         ignoresMouseEvents = !enabled
+    }
+
+    private func finishDrag() {
+        guard let start = dragStart else { return }
+        dragStart = nil
+        finishedMoving?(frame.origin != start.origin)
     }
 
     override func sendEvent(_ event: NSEvent) {
         guard !ignoresMouseEvents else { return }
         switch event.type {
         case .leftMouseDown:
-            dragStart = event.locationInWindow
+            dragStart = (event.locationInWindow, frame.origin)
+            beganMoving?()
         case .leftMouseDragged:
             guard let dragStart else { return }
-            let cursor = NSEvent.mouseLocation
-            setFrameOrigin(NSPoint(x: cursor.x - dragStart.x, y: cursor.y - dragStart.y))
+            let cursor = convertPoint(toScreen: event.locationInWindow)
+            setFrameOrigin(NSPoint(x: cursor.x - dragStart.grab.x, y: cursor.y - dragStart.grab.y))
         case .leftMouseUp:
-            guard dragStart != nil else { return }
-            dragStart = nil
-            finishedMoving?()
+            finishDrag()
         default:
             super.sendEvent(event)
         }

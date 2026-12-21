@@ -68,6 +68,7 @@ enum Diagnostics {
         let defaults = UserDefaults(suiteName: "one.simonlm.Lyricall.CardChecks")!
         let player = Player(defaults: defaults)
         player.preferences = Preferences()
+        player.positionLocked = true
         player.track = Track(title: "After the Rain", artist: "Lyricall")
         player.hidden = true
         player.playing = true
@@ -131,6 +132,7 @@ enum Diagnostics {
             return Lyrics(lrc: "[00:01.00]\(track.title)\n[00:05.00]After")!
         }
         player.preferences = Preferences()
+        player.positionLocked = false
         let controller = OverlayController(player: player, defaults: defaults)
         let panel = controller.panel
         defer { player.stop(); panel.orderOut(nil) }
@@ -152,10 +154,12 @@ enum Diagnostics {
         try await capture(Controls(player: player).background(.background), to: directory.appendingPathComponent("unmatched.png"))
         player.togglePreview()
         try await Task.sleep(for: .milliseconds(250))
-        guard panel.isVisible, panel.ignoresMouseEvents, panel.level == .floating,
+        guard panel.isVisible, !panel.ignoresMouseEvents, panel.level == .floating,
               !panel.canBecomeKey, !panel.canBecomeMain, !panel.isKeyWindow,
               panel.styleMask.contains(.nonactivatingPanel) else { throw Check.failed("Nonactivating preview") }
         try await capture(Controls(player: player).background(.background), to: directory.appendingPathComponent("menu.png"))
+        player.positionLocked = true
+        try await capture(Controls(player: player).background(.background), to: directory.appendingPathComponent("locked.png"))
         player.preferences.style = .minimal
         try await Task.sleep(for: .milliseconds(100))
         guard !panel.hasShadow else { throw Check.failed("Minimal style") }
@@ -181,7 +185,9 @@ enum Diagnostics {
 
     private static func checkWidth() async throws {
         guard let screen = NSScreen.main else { throw Check.failed("Display unavailable") }
-        let defaults = UserDefaults(suiteName: "one.simonlm.Lyricall.WidthChecks")!
+        let suite = "one.simonlm.Lyricall.WidthChecks." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
         let player = Player(defaults: defaults)
         player.preferences = Preferences()
         player.lyrics = example
@@ -204,18 +210,21 @@ enum Diagnostics {
         player.clock = PlaybackClock(position: 1, rate: 0)
         try await Task.sleep(for: .milliseconds(340))
         guard panel.frame == first else { throw Check.failed("Shrink") }
-        player.moving = true
-        try await Task.sleep(for: .milliseconds(100))
-        guard !panel.ignoresMouseEvents else { throw Check.failed("Enter move mode") }
+        guard !player.positionLocked, !panel.ignoresMouseEvents else { throw Check.failed("Default drag state") }
         // Deliver events directly to our own panel. Do not move the user's pointer.
-        func send(_ type: NSEvent.EventType) throws {
-            guard let event = NSEvent.mouseEvent(with: type, location: .init(x: 45, y: 24),
+        func send(_ type: NSEvent.EventType, dx: CGFloat = 0, dy: CGFloat = 0) throws {
+            guard let event = NSEvent.mouseEvent(with: type, location: .init(x: 45 + dx, y: 24 + dy),
                 modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
                 context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { throw Check.failed("Move event") }
             panel.sendEvent(event)
         }
         try send(.leftMouseDown)
-        panel.setFrameOrigin(NSPoint(x: bounds.maxX - first.width - 8, y: bounds.midY))
+        try send(.leftMouseDragged, dx: 20, dy: 25)
+        try send(.leftMouseUp)
+        guard panel.frame == first.offsetBy(dx: 20, dy: 25), !panel.isDragging,
+              !panel.ignoresMouseEvents else { throw Check.failed("First direct drag") }
+        try send(.leftMouseDown)
+        try send(.leftMouseDragged, dx: bounds.maxX - panel.frame.maxX - 8, dy: bounds.midY - panel.frame.minY)
         let held = panel.frame
         player.clock = PlaybackClock(position: 13.5, rate: 0)
         try await Task.sleep(for: .milliseconds(100))
@@ -225,13 +234,36 @@ enum Diagnostics {
         try send(.leftMouseUp)
         try await Task.sleep(for: .milliseconds(100))
         let moved = panel.frame
-        guard !player.moving, !panel.isKeyWindow, panel.ignoresMouseEvents, moved != first else { throw Check.failed("Release move") }
+        guard !panel.isDragging, !panel.isKeyWindow, !panel.ignoresMouseEvents,
+              abs(moved.maxX - bounds.maxX + 8) <= 1 else { throw Check.failed("Repeat drag") }
+        player.positionLocked = true
+        try await Task.sleep(for: .milliseconds(100))
+        try send(.leftMouseDown)
+        try send(.leftMouseDragged, dx: -55, dy: 30)
+        try send(.leftMouseUp)
+        guard panel.ignoresMouseEvents, !panel.isDragging, panel.frame == moved else { throw Check.failed("Locked drag") }
+        let restored = Player(defaults: defaults)
+        restored.lyrics = example
+        restored.playing = true
+        restored.clock = PlaybackClock(position: 1, rate: 0)
+        let reopened = OverlayController(player: restored, defaults: defaults)
+        guard restored.positionLocked, reopened.panel.ignoresMouseEvents, reopened.panel.frame == moved
+        else { throw Check.failed("Restore lock and position") }
+        reopened.panel.orderOut(nil)
         player.clock = PlaybackClock(position: 13.5, rate: 0)
         try await Task.sleep(for: .milliseconds(340))
         guard abs(panel.frame.maxX - bounds.maxX) < 1 else { throw Check.failed("Edge clamp") }
         player.clock = PlaybackClock(position: 1, rate: 0)
         try await Task.sleep(for: .milliseconds(340))
         guard panel.frame == moved else { throw Check.failed("Restore dragged position") }
+        player.positionLocked = false
+        try await Task.sleep(for: .milliseconds(100))
+        try send(.leftMouseDown)
+        try send(.leftMouseDragged, dx: -30, dy: 10)
+        try send(.leftMouseUp)
+        guard !panel.ignoresMouseEvents, panel.frame == moved.offsetBy(dx: -30, dy: 10),
+              !Player(defaults: defaults).positionLocked else { throw Check.failed("Unlock and drag") }
+        print("Direct drag, repeated drag, lock, unlock, click-through and position persistence passed")
         controller.center()
         player.offset = 5.5
         try await Task.sleep(for: .milliseconds(100))

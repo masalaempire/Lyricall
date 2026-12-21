@@ -22,17 +22,14 @@ struct Controls: View {
                           systemImage: player.hidden ? "eye" : "eye.slash")
                         .frame(maxWidth: .infinity)
                 }
-                Button { player.moving.toggle() } label: {
-                    Label(player.moving ? "Done Moving" : "Move Lyrics",
-                          systemImage: player.moving ? "checkmark" : "arrow.up.and.down.and.arrow.left.and.right")
+                Button { player.positionLocked.toggle() } label: {
+                    Label(player.positionLocked ? "Unlock Position" : "Lock Position",
+                          systemImage: player.positionLocked ? "lock.open" : "lock")
                         .frame(maxWidth: .infinity)
                 }
-                .disabled(!player.panelVisible)
+                .help(player.positionLocked ? "Allow dragging the lyrics" : "Keep lyrics in place and pass clicks through")
             }
             .buttonStyle(.glass)
-            if player.moving {
-                Text("Drag the lyrics once to set their position.").font(.caption).foregroundStyle(.secondary)
-            }
             HStack {
                 Label("Timing", systemImage: "clock")
                 Spacer()

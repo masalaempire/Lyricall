@@ -34,7 +34,9 @@ final class Player {
     var artwork = Artwork.fallback
     var clock: PlaybackClock?
     var lyrics: Lyrics?
-    var moving = false
+    var positionLocked: Bool {
+        didSet { defaults.set(positionLocked, forKey: "positionLocked") }
+    }
     var message = "Waiting for music"
     var playing = false
     var disconnected = false
@@ -54,6 +56,7 @@ final class Player {
         let client = LRCLIB()
         self.lookup = lookup ?? { track, refresh in try await client.lookup(track, refresh: refresh) }
         self.defaults = defaults
+        positionLocked = defaults.bool(forKey: "positionLocked")
         preferences = defaults.data(forKey: "lyricCard").flatMap {
             try? JSONDecoder().decode(Preferences.self, from: $0)
         } ?? Preferences()
@@ -65,7 +68,6 @@ final class Player {
 
     func toggleVisibility() {
         hidden.toggle()
-        moving = false
     }
 
     var status: String {
