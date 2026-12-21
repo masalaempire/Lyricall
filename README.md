@@ -1,23 +1,43 @@
 # Lyricall
 
-Lyricall is a floating lyrics bar for macOS 26. It follows the active Now Playing source, including Apple Music, Spotify and other compatible music apps, and matches songs against [LRCLIB](https://lrclib.net/). It runs in the menu bar, uses native Liquid Glass, and needs no MusicKit keys or paid developer account.
+Lyricall is a free, open-source menu bar app that floats synced lyrics above your Mac desktop. It follows Apple Music, Spotify and other players that share their playback details with macOS Now Playing. Lyrics come from [LRCLIB](https://lrclib.net/).
 
-![Compact lyrics over a dark wallpaper](Docs/compact.png)
+The Liquid Glass bar picks up colors from the album cover and stretches to fit the lyrics. Drag it anywhere, then lock it to click through to the window underneath.
 
-![The same bar stretching to fit a longer lyric, with a different album palette](Docs/compact-long.png)
+<img src="Docs/compact.png" width="520" alt="Lyricall showing the current lyric and the next line in blue and pink glass">
 
-## Run
+<img src="Docs/compact-long.png" width="715" alt="The bar stretched to fit a longer lyric with an amber album palette">
 
-Open **Lyricall.xcodeproj**, select the **Lyricall** scheme and run on **My Mac** in Xcode 26.3 or newer. All dependencies are included as source. For a local, ad-hoc signed universal build, run `make build` from the project root and open `dist/Lyricall.app`. The build is intended for local use and is not notarized.
+## Install
 
-Select the quotation bubble in the menu bar. **Preview** plays a silent example. **End Preview** returns to your current player. Neither action changes your music. The lyrics disappear when playback pauses or there is no synced match. Check the menu for the current status.
+Requires **macOS Tahoe 26 or later** on an Apple silicon or Intel Mac.
 
-- **Compact** starts at 420 points above the Dock. The bar stretches around its bottom center to fit the current and upcoming lines. It respects line breaks and wraps at the screen edge without shrinking the type. Change **Min width** in **Appearance**.
-- **Immersive** shows up to 3, 5 or 7 lines with progressive blur. **Minimal** shows one lyric with a shadow.
-- **Use album colors** tints the glass with colors taken from the cover. Missing covers and turning this option off use the moss palette. **Shade** adjusts contrast. Reduce Motion uses a simple fade and Reduce Transparency gives the lyrics an opaque background.
-- Clicks pass through the lyrics. Choose **Move Lyrics** in the menu and drag once to reposition the window. Click-through resumes on release. Use **Reset Position** to return to the Dock or **Hide Lyrics** to keep the panel off screen.
-- **Timing** adjusts the current track in 0.1 second steps. Plus brings the lyrics forward. Click the number to reset it.
-- Use the circular arrow to retry a lookup or reconnect if the player is unavailable.
+1. Download the universal `.dmg` from [GitHub Releases](https://github.com/masalaempire/Lyricall/releases). If a build is unavailable, you can [build from source](#build-from-source).
+2. Open the disk image and drag **Lyricall** onto the **Applications** shortcut.
+3. Eject the disk image, then open **Lyricall** from Applications. Look for the quotation bubble in the menu bar.
+
+The app is ad-hoc signed and has no Apple notarization. If macOS blocks the first launch, review [Apple’s guidance on opening downloaded apps](https://support.apple.com/en-us/102445). Only use **System Settings → Privacy & Security → Open Anyway** if you trust the download.
+
+To update, quit Lyricall and replace the copy in Applications with the newer version.
+
+## Using Lyricall
+
+Play a song or select **Preview** in the menu for a silent demonstration. **End Preview** returns to your current player without changing playback. When playback pauses or a synced match is unavailable, the bar disappears and the menu shows the status.
+
+| Action | How it works |
+| --- | --- |
+| Move the lyrics | Drag anywhere on the bar. Lyricall remembers its position. |
+| Lock the bar | Choose **Lock Position** to pass clicks through to the app underneath. Choose **Unlock Position** to drag again. The setting persists across launches. |
+| Recenter or hide | **Reset Position** centers the bar above the Dock. **Hide Lyrics** and **Show Lyrics** control visibility. |
+| Adjust sync | **Timing** changes the current song’s offset in 0.1-second steps. Plus shows lyrics sooner. Click the number to reset it. |
+| Retry a lookup | Select the circular arrow to retry or reconnect to the player. |
+
+### Appearance
+
+- **Compact** starts 420 points wide. The bar expands around its bottom center to fit the current and upcoming lyrics, respects line breaks and wraps at the screen edge. Adjust **Min width** to change the resting width.
+- **Immersive** shows [surrounding lines](Docs/immersive.png) with progressive blur. Choose 3, 5 or 7 lines. **Minimal** shows one lyric with a shadow.
+- **Use album colors** tints the glass from the cover. When the cover is missing or the setting is off, the bar uses [a moss tint](Docs/fallback.png). **Shade** adjusts contrast.
+- With **Reduce Motion** enabled, lines fade in place. **Reduce Transparency** gives the lyrics an opaque background.
 
 ## Compatibility and privacy
 
@@ -27,7 +47,16 @@ For matching, the app sends track title, artist, and, when available, album and 
 
 Word timing comes from [Lyricsfile](https://github.com/tranxuanthang/lyricsfile) or enhanced LRC. When an end time is missing, the app uses the next word or the end of the line to guide the highlight. Regular LRC highlights an entire line. Tracks with only unsynced text never scroll fabricated lyrics. Simultaneous vocal parts share one focus, with the most recently started line taking precedence.
 
-## Development
+## Build from source
+
+Open **Lyricall.xcodeproj** in Xcode 26.3 or later, select the **Lyricall** scheme and run on **My Mac**. The project includes its dependencies as source and needs no MusicKit keys or paid developer account.
+
+To build a universal app from the project root, run
+
+```sh
+make build
+open dist/Lyricall.app
+```
 
 | Command | Purpose |
 | --- | --- |
