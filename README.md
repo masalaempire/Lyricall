@@ -10,9 +10,12 @@ The Liquid Glass bar picks up colors from the album cover and stretches to fit t
 
 ## Install
 
-Requires **macOS Tahoe 26 or later** on an Apple silicon or Intel Mac.
+Choose the build for your macOS version. Both are universal builds for Apple silicon and Intel Macs.
 
-1. Download the universal `.dmg` from [GitHub Releases](https://github.com/masalaempire/Lyricall/releases). If a build is unavailable, you can [build from source](#build-from-source).
+- [**macOS 26 Tahoe and later**](https://github.com/masalaempire/Lyricall/releases/tag/v0.1.0): Native Liquid Glass, as shown in the screenshots above.
+- [**macOS 15 Sequoia**](https://github.com/masalaempire/Lyricall/releases/tag/v0.1.0-macos15): Compatibility build with an opaque, album-tinted background instead of Liquid Glass.
+
+1. Download the universal `.dmg` from the release linked above. If a build is unavailable, you can [build the Tahoe version from source](#build-from-source) or follow the [Sequoia build instructions](https://github.com/masalaempire/Lyricall/blob/v0.1.0-macos15/README.md#build-from-source).
 2. Open the disk image and drag **Lyricall** onto the **Applications** shortcut.
 3. Eject the disk image, then open **Lyricall** from Applications. Look for the quotation bubble in the menu bar.
 
