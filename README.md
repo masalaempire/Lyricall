@@ -1,24 +1,24 @@
-# Lyricall
+# Lyricall for macOS Sequoia
 
 Lyricall is a free, open-source menu bar app that floats synced lyrics above your Mac desktop. It follows Apple Music, Spotify and other players that share their playback details with macOS Now Playing. Lyrics come from [LRCLIB](https://lrclib.net/).
 
-The Liquid Glass bar picks up colors from the album cover and stretches to fit the lyrics. Drag it anywhere, then lock it to click through to the window underneath.
+This branch supports **macOS 15.0 and later** on Apple silicon and Intel. The bar uses an opaque gradient drawn from the album cover, so windows and wallpaper stay out of the lyrics. Drag the bar anywhere, then lock it to click through to the window underneath.
 
-<img src="Docs/compact.png" width="520" alt="Lyricall showing the current lyric and the next line in blue and pink glass">
+The [main branch](https://github.com/masalaempire/Lyricall/tree/main) has the Liquid Glass version for macOS Tahoe.
+
+<img src="Docs/compact.png" width="520" alt="Lyricall showing the current lyric and next line on a blue and plum gradient">
 
 <img src="Docs/compact-long.png" width="715" alt="The bar stretched to fit a longer lyric with an amber album palette">
 
 ## Install
 
-Requires **macOS Tahoe 26 or later** on an Apple silicon or Intel Mac.
-
-1. Download the universal `.dmg` from [GitHub Releases](https://github.com/masalaempire/Lyricall/releases). If a build is unavailable, you can [build from source](#build-from-source).
+1. Use **Lyricall-0.1.1-macOS-15-universal.dmg**. Look for the `macOS-15` filename on [GitHub Releases](https://github.com/masalaempire/Lyricall/releases) or [build this branch from source](#build-from-source) if the image hasn't been published.
 2. Open the disk image and drag **Lyricall** onto the **Applications** shortcut.
 3. Eject the disk image, then open **Lyricall** from Applications. Look for the quotation bubble in the menu bar.
 
 The app is ad-hoc signed and has no Apple notarization. If macOS blocks the first launch, review [Apple’s guidance on opening downloaded apps](https://support.apple.com/en-us/102445). Only use **System Settings → Privacy & Security → Open Anyway** if you trust the download.
 
-To update, quit Lyricall and replace the copy in Applications with the newer version.
+Both versions use the same app name and preferences. To switch versions, quit Lyricall and replace the copy in Applications.
 
 ## Using Lyricall
 
@@ -36,8 +36,8 @@ Play a song or select **Preview** in the menu for a silent demonstration. **End 
 
 - **Compact** starts 420 points wide. The bar expands around its bottom center to fit the current and upcoming lyrics, respects line breaks and wraps at the screen edge. Adjust **Min width** to change the resting width.
 - **Immersive** shows [surrounding lines](Docs/immersive.png) with progressive blur. Choose 3, 5 or 7 lines. **Minimal** shows one lyric with a shadow.
-- **Use album colors** tints the glass from the cover. When the cover is missing or the setting is off, the bar uses [a moss tint](Docs/fallback.png). **Shade** adjusts contrast.
-- With **Reduce Motion** enabled, lines fade in place. **Reduce Transparency** gives the lyrics an opaque background.
+- **Use album colors** takes two colors from the cover. If the cover is missing or the setting is off, the bar uses [a moss gradient](Docs/fallback.png). **Shade** darkens the background.
+- With **Reduce Motion** enabled, lines fade in place. Compact and Immersive always have an [opaque background](Docs/contrast.png). Minimal keeps only the text and its shadow.
 
 ## Compatibility and privacy
 
@@ -49,7 +49,7 @@ Word timing comes from [Lyricsfile](https://github.com/tranxuanthang/lyricsfile)
 
 ## Build from source
 
-Open **Lyricall.xcodeproj** in Xcode 26.3 or later, select the **Lyricall** scheme and run on **My Mac**. The project includes its dependencies as source and needs no MusicKit keys or paid developer account.
+Check out the `macos-15` branch. Open **Lyricall.xcodeproj** in Xcode with Swift 6 and the macOS 15 SDK or later, select the **Lyricall** scheme and run on **My Mac**. The project includes its dependencies as source and needs no MusicKit keys or paid developer account.
 
 To build a universal app from the project root, run
 
@@ -65,8 +65,9 @@ open dist/Lyricall.app
 | `make diagnostics` | Check the local adapter, playback states, window behavior and layout. Saves sample menu views in `.build/renders`. |
 | `make icon` | Regenerate the app icon from its Swift drawing code |
 | `make build` | Compile the app and embedded framework, copy to `dist` and verify the signature |
+| `make dmg` | Package the previously built universal app with an Applications shortcut and verify the disk image. Requires Python 3 with `dmgbuild` installed. |
 
-For a visual check of the actual glass, run `LYRICALL_CHECK_GLASS=1 make diagnostics`. It briefly displays the floating panel over a white window and a dark wallpaper using timed sample lyrics and synthetic covers. It does not record the screen. Run `LYRICALL_CHECK_WIDTH=1 make diagnostics` for just the resizing, movement, automatic line changes, wrapping and screen-edge checks.
+For a visual check, run `LYRICALL_CHECK_CARDS=1 make diagnostics`. It briefly displays the floating panel over light and dark backgrounds and saves previews to `.build/renders` using only sample lyrics and synthetic covers. It does not record the screen. Run `LYRICALL_CHECK_WIDTH=1 make diagnostics` for just the resizing, movement, automatic line changes, wrapping and screen-edge checks.
 
 The app and window code are in `Lyricall/`. The local Swift package in `LyricCore/` contains the LRCLIB client, timing model, parsers and tests. Xcode builds the embedded Objective-C adapter separately. The included Perl launcher runs it as a child process using macOS's /usr/bin/perl.
 

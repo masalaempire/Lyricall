@@ -1,9 +1,9 @@
-// swift-tools-version: 6.2
+// swift-tools-version: 6.0
 import PackageDescription
 
 let package = Package(
     name: "LyricCore",
-    platforms: [.macOS(.v26)],
+    platforms: [.macOS(.v15)],
     products: [.library(name: "LyricCore", targets: ["LyricCore"])],
     targets: [
         .target(name: "CYaml", path: "Vendor/CYaml", exclude: ["CMakeLists.txt"],

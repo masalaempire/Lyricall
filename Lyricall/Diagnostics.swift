@@ -7,8 +7,8 @@ import LyricCore
 enum Diagnostics {
     static func run(in directory: URL) async throws {
         let environment = ProcessInfo.processInfo.environment
-        if environment["LYRICALL_CHECK_GLASS"] == "1" {
-            try await showCards()
+        if environment["LYRICALL_CHECK_CARDS"] == "1" {
+            try await showCards(in: directory)
             return
         }
         if environment["LYRICALL_CHECK_WIDTH"] == "1" {
@@ -22,6 +22,7 @@ enum Diagnostics {
         monitor.onUpdate = { _ in received = true }
         defer { monitor.stop() }
         monitor.start()
+        try checkBackground()
         try await playbackChecks(in: directory)
         try await checkWidth()
         guard received else { throw Check.failed("No Now Playing response") }
@@ -63,7 +64,36 @@ enum Diagnostics {
         return art
     }
 
-    private static func showCards() async throws {
+    private static func checkBackground() throws {
+        let cover = try cover(.systemBlue, .systemPink)
+        func sample(_ art: Artwork, colors: Bool, shade: Double) throws -> NSColor {
+            var prefs = Preferences()
+            prefs.artworkColors = colors
+            prefs.shade = shade
+            let view = CardBackground(preferences: prefs, artwork: art, moving: false)
+                .frame(width: 420, height: 98)
+            guard let image = ImageRenderer(content: view).cgImage else { throw Check.failed("Card render") }
+            let bitmap = NSBitmapImageRep(cgImage: image)
+            for x in [32, 210, 388] {
+                guard bitmap.colorAt(x: x, y: 49)?.alphaComponent == 1 else {
+                    throw Check.failed("Translucent card interior")
+                }
+            }
+            guard let color = bitmap.colorAt(x: 32, y: 49)?.usingColorSpace(.sRGB) else {
+                throw Check.failed("Card color")
+            }
+            return color
+        }
+        let light = try sample(cover, colors: true, shade: 0)
+        let dark = try sample(cover, colors: true, shade: 1)
+        let plain = try sample(cover, colors: false, shade: 0)
+        let fallback = try sample(.fallback, colors: true, shade: 0)
+        guard dark.brightnessComponent < light.brightnessComponent,
+              plain == fallback, light != fallback else { throw Check.failed("Shade or album colors") }
+        print("Opaque background, shade and album color fallback passed")
+    }
+
+    private static func showCards(in directory: URL) async throws {
         guard let screen = NSScreen.screens.first else { throw Check.failed("Display unavailable") }
         let defaults = UserDefaults(suiteName: "one.simonlm.Lyricall.CardChecks")!
         let player = Player(defaults: defaults)
@@ -95,9 +125,9 @@ enum Diagnostics {
                 .frame(width: frame.width, height: frame.height))
             page.orderFrontRegardless()
             player.hidden = false
-            for (name, time, art) in [("short", 1.0, dusk),
-                                      ("wrapped", 1.0, dusk), ("stretch", 13.5, amber),
-                                      ("word", 7.6, amber), ("wide", 1.0, dusk),
+            for (name, time, art) in [("compact", 1.0, dusk),
+                                      ("wrapped", 1.0, dusk), ("compact-long", 13.5, amber),
+                                      ("word-sync", 7.6, amber), ("screen-width", 1.0, dusk),
                                       ("fallback", 1.0, .fallback), ("immersive", 7.6, dusk),
                                       ("tall", 7.6, .fallback), ("contrast", 7.6, dusk)] {
                 if name == "contrast" {
@@ -107,7 +137,7 @@ enum Diagnostics {
                 }
                 player.preferences.style = ["immersive", "tall"].contains(name) ? .immersive : .compact
                 player.preferences.visibleLines = name == "tall" ? 7 : 3
-                player.lyrics = name == "wrapped" ? wrapped : (name == "wide" ? wide : example)
+                player.lyrics = name == "wrapped" ? wrapped : (name == "screen-width" ? wide : example)
                 player.clock = PlaybackClock(position: time, rate: 0)
                 player.artwork = art
                 try await Task.sleep(for: .milliseconds(670))
@@ -115,9 +145,25 @@ enum Diagnostics {
                       !panel.isKeyWindow, panel.ignoresMouseEvents else { throw Check.failed("Sample window") }
                 let area = panel.frame.insetBy(dx: -50, dy: -28).integral.intersection(frame)
                 guard frame.contains(area) else { throw Check.failed("Sample bounds") }
-                let rect = [area.minX, screen.frame.maxY - area.maxY, area.width, area.height]
-                    .map { String(Int($0)) }.joined(separator: ",")
-                FileHandle.standardOutput.write(Data("SAMPLE \(background)-\(name) \(rect)\n".utf8))
+                // Render the same overlay with fixture data, without capturing the desktop.
+                let sample = Overlay(player: player, display: controller.display)
+                    .frame(width: panel.frame.width, height: panel.frame.height)
+                    .shadow(color: .black.opacity(0.25), radius: 11, y: 4)
+                    .frame(width: area.width, height: area.height)
+                    .background(Backdrop(dark: background == "dark", text: name == "contrast"))
+                let renderer = ImageRenderer(content: sample)
+                let suffix = background == "white" && name != "contrast" ? "-white" : ""
+                // Use the same 8-bit color space for both desktop backgrounds.
+                guard let context = CGContext(data: nil, width: Int(area.width) * 2, height: Int(area.height) * 2,
+                                              bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+                else { throw Check.failed("Card bitmap") }
+                context.scaleBy(x: 2, y: 2)
+                renderer.render(rasterizationScale: 2) { _, draw in draw(context) }
+                guard let image = context.makeImage(),
+                      let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+                else { throw Check.failed("Card sample") }
+                try png.write(to: directory.appendingPathComponent(name + suffix + ".png"))
                 try await Task.sleep(for: .milliseconds(550))
             }
         }

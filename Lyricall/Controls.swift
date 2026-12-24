@@ -13,7 +13,7 @@ struct Controls: View {
                        systemImage: player.previewing ? "stop.fill" : "play.fill") {
                     player.togglePreview()
                 }
-                .buttonStyle(.glass).controlSize(.small)
+                .buttonStyle(.bordered).controlSize(.small)
             }
             song
             HStack(spacing: 10) {
@@ -29,7 +29,7 @@ struct Controls: View {
                 }
                 .help(player.positionLocked ? "Allow dragging the lyrics" : "Keep lyrics in place and pass clicks through")
             }
-            .buttonStyle(.glass)
+            .buttonStyle(.bordered)
             HStack {
                 Label("Timing", systemImage: "clock")
                 Spacer()

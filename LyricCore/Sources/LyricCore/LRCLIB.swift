@@ -92,7 +92,9 @@ public actor LRCLIB {
         components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         guard let url = components.url else { throw LookupError.invalidResponse }
         var request = URLRequest(url: url)
-        request.setValue("Lyricall v0.1.0 (https://Lyricall.simonlm.one)", forHTTPHeaderField: "User-Agent")
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        let agent = "Lyricall" + (version.map { " v\($0)" } ?? "")
+        request.setValue("\(agent) (https://lyricall.simonlm.one)", forHTTPHeaderField: "User-Agent")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let (body, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw LookupError.invalidResponse }
